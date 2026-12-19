@@ -1,0 +1,169 @@
+%%%%%%%%%%%%%%
+\section{Three ways to advance the same rod}\label{sec:methods}
+With $U^n_j\simeq u(x_j,t_n)$, the difference of adjacent discrete slopes gives
+\begin{equation}\label{eq:laplace}
+  (D_h U)_j=\frac{U_{j+1}-2U_j+U_{j-1}}{h^2},\qquad
+  A=-h^2 D_h=\operatorname{tridiag}(-1,2,-1).
+\end{equation}
+We initialise $U_j^0=f(x_j)$ and impose $U_0^n=U_m^n=0$ at every level,
+including intermediate stages. Thus the first and last interior rows have only
+one off-diagonal neighbour. There are no wrap-around entries or ghost values.
+Integrate the spatial system $\dot U=-\kappa AU/h^2$ over one time interval
+and approximate its integral by a weighted sum at the two ends. For $r=\kappa\dt/h^2$,
+\begin{equation}\label{eq:theta}
+   (I+\theta r A)U^{n+1}=(I-(1-\theta)r A)U^n .
+\end{equation}
+Taking the left endpoint gives forward time, centred space (FTCS). The right endpoint
+gives backward Euler (BE). The trapezoidal rule gives Crank--Nicolson (CN).
+Table~\ref{tab:methods} records the updates. All three start from the sampled data.
+
+\begin{table}[htbp]
+\caption{One update on the interior. The two implicit schemes pay for one tridiagonal
+factorisation per fixed step size and reuse the factors.}\label{tab:methods}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcll@{}}
+\toprule
+Method & $\theta$ & Right-hand side at $j$ & Matrix to solve with\\
+\midrule
+FTCS & $0$ & $rU_{j-1}^n+(1-2r)U_j^n+rU_{j+1}^n$ & $I$\\
+BE & $1$ & $U_j^n$ & $I+rA$\\
+CN & $1/2$ & $(r/2)(U_{j-1}^n+U_{j+1}^n)+(1-r)U_j^n$ & $I+(r/2)A$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+%%%%%%%%%%%%%%
+\subsection{Consistency and accumulation of error}\label{sec:consistency}
+For smooth $u$, Taylor expansion at $x_j$ gives $D_hu=u_{xx}+h^2u_{xxxx}/12+O(h^4)$.
+Expanding the time difference and endpoint average about $t_n$ in
+\eqref{eq:theta} yields the residual per unit time
+\begin{equation}\label{eq:residual}
+\begin{aligned}
+ \tau_j^n={}&(1/2-\theta)\dt\,u_{tt}
+   +(1/6-\theta/2)\dt^2 u_{ttt}
+   -\frac{\kappa h^2}{12}u_{xxxx}\\
+ &+O(\dt^3+h^2\dt+h^4).
+\end{aligned}
+\end{equation}
+These expansions require bounded derivatives through the indicated remainders,
+as for the compatible sine solution. The linear term has opposite signs for FTCS and
+BE and vanishes for CN. If $S_\theta$ is the propagation matrix and $B=I+\theta r A$,
+the error with exact initial samples satisfies
+\begin{equation}\label{eq:global}
+ e^{n+1}=S_\theta e^n-\dt B^{-1}\tau^n,\qquad
+ \norm{e^K}_{2,h}\le T\max_{0\le n<K}\norm{\tau^n}_{2,h}.
+\end{equation}
+The inequality follows by iteration when both operators are contractions in the
+induced operator norm, with norm at most one as verified in Section~\ref{sec:stability}.
+On a fixed time interval the expected global errors are $O(h^2+\dt)$ for FTCS
+and BE, and $O(h^2+\dt^2)$ for CN. A discontinuous initial profile falls outside
+the uniform smoothness assumption in \eqref{eq:residual}.
+
+\paragraph{Pseudocode for the unmodified methods.}
+The solve line applies only to implicit updates. Recording the state after
+each completed interval makes transient diagnostics possible.
+{\small
+\begin{verbatim}
+U = samples of f with both endpoints set to zero
+if theta > 0: factor I + theta*r*A once
+for n = 0,...,K-1:
+    b = U_interior - (1-theta)*r*A*U_interior
+    U_interior = b if theta == 0 else solve(factors,b)
+    set both endpoints to zero and record diagnostics at (n+1)*dt
+\end{verbatim}
+}
+
+%%%%%%%%%%%%%%
+\section{Stability on the finite Dirichlet grid}\label{sec:stability}
+The zero boundary values select $\phi_{k,j}=\sin(k\pi j/m)$ for $1\le k\le N$.
+Adding the two neighbouring sines gives $2\cos(k\pi/m)\phi_{k,j}$. Consequently
+\begin{equation}\label{eq:rates}
+ -\kappa D_h\phi_k=\mu_k\phi_k,\qquad
+ \mu_k=\frac{4\kappa}{h^2}\sin^2\!\left(\frac{k\pi}{2m}\right),\qquad z_k=\mu_k\dt .
+\end{equation}
+The $N$ distinct eigenvalues of this real symmetric matrix give an orthogonal
+basis, with $\norm{\phi_k}_{2,h}^2=1/2$. In particular $B^{-1}$ has eigenvalues
+$(1+\theta z_k)^{-1}\le1$. Substitution into \eqref{eq:theta} reduces each
+time step to multiplication by one scalar. At $z=z_k$ these are
+\begin{equation}\label{eq:gains}
+ G_F=1-z,\qquad G_B=\frac{1}{1+z},\qquad
+ G_C=\frac{1-z/2}{1+z/2},\qquad G_{\rm exact}=e^{-z}.
+\end{equation}
+Here the exact gain advances the spatial matrix for one interval. Orthogonality gives
+$\norm{S_\theta}_{2,h}=\max_k|G_\theta(z_k)|$. Both implicit methods are
+contractive for every positive step. FTCS requires $z_N\le2$, or
+\begin{equation}\label{eq:threshold}
+  r\le r_*(m)=\frac{1}{2\sin^2((m-1)\pi/(2m))}.
+\end{equation}
+At equality the top mode alternates without decay. Since $r_*(m)$ decreases to $1/2$,
+the sharp mesh-independent choice is $r\le1/2$. At $m=100$ the threshold is
+$0.50012339$. Growth below it or decay of the top mode above it would contradict
+the analysis. Figure~\ref{fig:ftcs} tests both sides using full grid updates.
+
+\begin{figure}[htbp]
+\centering\plotfile{ftcs}
+\caption{After 80 FTCS steps the highest-mode magnitude reaches 0.9768 at
+$r=0.50005$ and 1.0248 at $r=0.50020$. The right panel shows why the smooth
+benchmark misses the failure at $r=0.51$. Its multiplier is 0.999497 while
+the highest mode grows to 22.17 times its initial magnitude.}\label{fig:ftcs}
+\end{figure}
+
+%%%%%%%%%%%%%%
+\subsection{A separate condition for nonnegative data}\label{sec:positive}
+At a negative interior minimum of $v$, $(Av)_j\le0$. Hence $(I+cA)v\ge0$
+implies $v\ge0$ for $c\ge0$. BE therefore preserves nonnegativity for all steps.
+The weights in Table~\ref{tab:methods} guarantee the same for FTCS at $r\le1/2$
+and CN at $r\le1$. The latter is a sufficient condition. Sharper bounds depend on
+the entries of the full CN map \cite[Theorem~1]{HR}. A negative modal gain alone
+does not establish negative nodal temperatures.
+
+%%%%%%%%%%%%%%
+\section{Measuring space and time errors separately}\label{sec:refine}
+For the smooth benchmark, let $u^*(T)$ be the sampled PDE solution and
+$\rho_h(T)=e^{-\mu_1T}\phi_1$ the exact evolution on the mesh. We split the signed error
+\begin{equation}\label{eq:error}
+ U^K-u^*(T)=\underbrace{U^K-\rho_h(T)}_{\text{time}}+
+             \underbrace{\rho_h(T)-u^*(T)}_{\text{space}} .
+\end{equation}
+For the spatial study we fix $K=65\,536$, so $\dt=2^{-19}$, and double $m$ from
+8 to 64. The time term is at most 4.69\% of the space term in either norm.
+For the temporal study we fix $m=32$, double $K$ from 256 to 2048 and measure
+only the first term. The largest FTCS ratio is $1/2$. We compute
+$p=\log_2(E_{\rm coarse}/E_{\rm fine})$ for successive halvings of the varied step.
+The Rannacher variant (\rcn) in Figure~\ref{fig:smooth} and Table~\ref{tab:smooth}
+is defined in Section~\ref{sec:start}.
+
+\begin{figure}[htbp]
+\centering\plotfile{smooth}
+\caption{Dividing the spatial errors by $h^2$ makes the opposite FTCS and BE
+biases visible. CN and \rcn{} nearly coincide. In the log--log time plot the two
+Euler curves overlap, while both trapezoidal variants lose about a factor of four
+in error per doubling of the step count.}\label{fig:smooth}
+\end{figure}
+\begin{table}[htbp]
+\caption{Finest-level errors and final observed orders. Both norms give the same
+orders here because every error is a multiple of $\phi_1$ and $m$ is even.}\label{tab:smooth}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrcrrc@{}}
+\toprule
+&\multicolumn{3}{c}{Space study, total error}&\multicolumn{3}{c}{Time study, time error}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Method& $L^2_h$&$L^\infty$&$p$&$L^2_h$&$L^\infty$&$p$\\
+\midrule
+FTCS&$\e{4.862}{-5}$&$\e{6.876}{-5}$&2.052&$\e{7.649}{-5}$&$\e{1.082}{-4}$&1.000\\
+BE&$\e{5.340}{-5}$&$\e{7.552}{-5}$&1.951&$\e{7.645}{-5}$&$\e{1.081}{-4}$&1.000\\
+CN&$\e{5.101}{-5}$&$\e{7.214}{-5}$&2.000&$\e{7.671}{-9}$&$\e{1.085}{-8}$&2.000\\
+\rcn&$\e{5.101}{-5}$&$\e{7.214}{-5}$&2.000&$\e{1.100}{-8}$&$\e{1.555}{-8}$&2.000\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Why the spatial slopes straddle two.}
+The spatial decay rate $\mu_1=\pi^2-\pi^4h^2/12+O(h^4)$ is too small.
+For small $z$, the logarithms of $G_F,G_B,G_C$ are respectively
+$-z-z^2/2+O(z^3)$, $-z+z^2/2+O(z^3)$ and $-z-z^3/12+O(z^5)$.
+FTCS cools too rapidly in time and partly cancels the spatial bias. BE cools too
+slowly and reinforces it. The fixed time error is a larger fraction of the spatial
+error on the finer grid, producing the observed slopes of 2.052 and 1.951.
+For CN, the leading temporal bias is much smaller. This sign test also explains why
+ranking methods by terminal error alone can reward accidental cancellation.

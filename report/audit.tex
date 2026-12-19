@@ -1,0 +1,147 @@
+\clearpage
+\appendix
+%%%%%%%%%%%%%%
+\section{Checking the start-up clock}\label{sec:clock}
+The refinement column for Rannacher start-up in \cite[p.~2]{Sheet} merits
+an independent check. We impose exactly the two half steps from
+\cite[p.~3]{Sheet}, keep $r=5$ and $T=0.5$, and use all closed-interval
+samples. A second calculation explicitly builds the dense matrix
+$Q_{jk}=\sin(jk\pi/m)$, forms $c=(2/m)Q^\top U^0$ and reconstructs
+\begin{equation}\label{eq:clock}
+ U_{\rm aligned}^K=Q\,\operatorname{diag}\big[D(z_k)G_C(z_k)^{K-1}\big]\,c .
+\end{equation}
+This path uses neither the tridiagonal update nor the FFT. Table~\ref{tab:clock}
+compares these results with the printed values. The two aligned calculations
+agree to $1.2\times10^{-15}$ in maximum norm across all four meshes.
+
+\begin{table}[htbp]
+\caption{Closed step at fixed $r=5$. The first two error columns use exactly
+$K$ intervals. The final column deliberately advances to a different time
+and is excluded from every convergence estimate.}\label{tab:clock}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$m$&$K$&CN&\rcn{} aligned&\rcn{} in \cite{Sheet}&Clock control\\
+\midrule
+40&160&$\e{2.21238}{-4}$&$\e{2.21834}{-4}$&$\e{1.830}{-4}$&$\e{1.82986}{-4}$\\
+80&640&$\e{1.09685}{-4}$&$\e{1.09721}{-4}$&$\e{1.005}{-4}$&$\e{1.00464}{-4}$\\
+160&2560&$\e{5.45530}{-5}$&$\e{5.45552}{-5}$&$\e{5.230}{-5}$&$\e{5.22957}{-5}$\\
+320&10240&$\e{2.72025}{-5}$&$\e{2.72026}{-5}$&$\e{2.664}{-5}$&$\e{2.66444}{-5}$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+As a sensitivity check, two quarter-size BE steps followed by $K$ full CN
+steps give the multiplier $(1+z/4)^{-2}G_C(z)^K$. This reaches $T+\dt/2$.
+Comparing that later solution with the reference at $T$ reproduces all four printed
+values at their displayed precision. This is one numerical explanation of the
+discrepancy. The original worksheet implementation is unavailable to establish its cause.
+In contrast, the aligned leading-mode factor relative to plain CN is
+$1/(1-z^2/4)=1+O(\dt^2)$ as $\dt\to0$, consistent with the small difference
+between our two aligned columns. Both show first-order total error.
+
+%%%%%%%%%%%%%%
+\subsection{Reproduction and implementation boundaries}\label{sec:reproduce}
+From the source directory, install the versions listed in \texttt{requirements.txt}
+and run \texttt{python3 run.py}. The driver runs the tests, regenerates figures,
+CSV records and the animation, and checks the principal reported values.
+The program \texttt{tectonic report.tex} compiles the paper from those figures.
+The experiment scripts use double precision and deterministic inputs. Since the
+plots show deterministic discretisation errors, sampling confidence bands would
+have no statistical interpretation.
+
+The project code specifies the stencils, boundaries, initialisation, element
+contributions, time schedules, reference data, projections and error measures.
+For the rod it calls LAPACK through SciPy's \texttt{dpttrf} and \texttt{dpttrs}
+with a single right-hand side and \texttt{overwrite\_b=1} on private data.
+The tridiagonal systems are symmetric positive definite. We check both return
+codes. These direct solves have no stopping tolerance. The orthonormal DST-I
+implements the same zero-Dirichlet sine basis used in \eqref{eq:rates}.
+
+For the plate, the code collects element entries in SciPy COO matrices and
+converts them to CSC for sparse LU with \texttt{splu}, using \texttt{COLAMD}
+column ordering to limit fill. The largest observed relative right-hand-side
+residual $\norm{Bv-b}_\infty/\norm{b}_\infty$ across Table~\ref{tab:fem} is
+$2.52\times10^{-15}$. We use \texttt{scipy.linalg.expm} on the two small
+blocks in \eqref{eq:parity} and \texttt{eigh} for the symmetric generalised
+eigenproblem at $m=16$. Neither is used to advance the plate. NumPy's
+\texttt{leggauss} supplies the one-dimensional nodes and weights on each axis.
+
+%%%%%%%%%%%%%%
+\newpage
+\section{AI transparency and claim audits}\label{sec:audit}
+\begingroup
+\small
+OpenAI Codex assisted with the initial slide experiments, derivations, design of
+counterexamples, extension to BE and finite elements, code, tests, figures, and
+drafting and typesetting this report. The project brief and problem pack
+\cite{Brief,Pack} supply the baseline. The choice of Rannacher start-up and the
+matched-time comparison follow the supplied teaching materials
+\cite{Tut,Sheet}. Routine assistance included compilation and layout checks.
+The checks below compare distinct mathematical or computational routes.
+They were performed with AI assistance and record computational evidence.
+
+%%%%%%%%%%%%%%
+\subsection{Claim audit for the FTCS threshold}\label{sec:auditftcs}
+\noindent\textbf{Claim and risk.} A finite Dirichlet mesh admits ratios slightly above
+one half. An AI derivation using the periodic highest frequency could put the
+threshold at the wrong value. Growth of the last mode below \eqref{eq:threshold}
+or decay above it would refute the predicted boundary.
+
+\noindent\textbf{Check and decision.} We advance grid vectors with the explicit
+stencil and compare 81 signed projections with the modal powers at four ratios.
+The test \texttt{test\_threshold\_and\_sign} also checks equality. The results
+in Figure~\ref{fig:ftcs} and \texttt{results/ftcs.csv} support the finite-grid
+claim for the stated symmetric closure. They do not establish a threshold for
+other boundary closures.
+
+%%%%%%%%%%%%%%
+\subsection{Claim audit for residual oscillations}\label{sec:auditstart}
+\noindent\textbf{Claim and risk.} An AI-assisted comparison could hide an extra time
+interval or confuse the last coefficient with all alternating content. Either
+a disagreement with the dense reconstruction or a violation of the band
+envelope would invalidate the respective claim.
+
+\noindent\textbf{Check and decision.} Explicit half-step solves, independently
+constructed sine sums and the start-up clock test agree. The signed ratios in
+Table~\ref{tab:early} support strong attenuation. The full transform in
+\texttt{results/band.csv} rejects the stronger assertion that the entire
+alternating band is below $10^{-4}$ after one step. We retain the aligned
+values in Table~\ref{tab:clock}. The tolerance crossing is data-dependent.
+
+%%%%%%%%%%%%%%
+\subsection{Claim audit for the plate}\label{sec:auditplate}
+\noindent\textbf{Claim and risk.} The unexpectedly steep time slope could arise
+from a misassembled mass matrix or an inaccurate reference. An affine patch
+gradient error, disagreement with a full matrix exponential or failure of
+\eqref{eq:energy} would contradict the implementation.
+
+\noindent\textbf{Check and decision.} The tests in \texttt{test\_fem.py} verify
+the local gradient, matrix entries and the parity reference against a
+full exponential at $m=8$. The maximum energy-balance defect divided by
+initial squared mass norm is below $8\times10^{-16}$ in the refinement runs.
+An independent eigenbasis reconstruction in \texttt{fem.py} attributes the
+coarse error to stiff components (\texttt{results/fem\_transient.csv}).
+We accept the final-pair orders for this benchmark. The parity reduction
+depends on the chosen diagonals and the two prescribed sine products.
+
+%%%%%%%%%%%%%%
+\setlength{\parskip}{1pt}
+\begin{thebibliography}{9999}
+\setlength{\itemsep}{1pt}
+\bibitem[PB]{Brief} MTH321. \emph{Project 3 Brief. PDE Initial-Boundary Value Problems}.
+Course handout, pp.~1--4.
+\bibitem[PP]{Pack} MTH321. \emph{Project 3 Problem Pack. PDE Initial-Boundary Value Problems}.
+Heat equation, p.~1.
+\bibitem[T10]{Tut} MTH321. \emph{Tutorial 10. Boundary Conditions, Stability and
+Convergence}. Supplementary slides, pp.~37--41.
+\bibitem[T11]{Sheet} MTH321. \emph{Tutorial 11. Stable Is Not the Same as Faithful}.
+CN failure clinic and Rannacher start-up, pp.~1--3.
+\bibitem[HR]{HR} I. Higueras and T. Rold\'an.
+\href{https://arxiv.org/abs/2301.01066}{A new insight on positivity and contractivity of
+the Crank--Nicolson scheme for the heat equation}. arXiv:2301.01066, 2023.
+\bibitem[Th]{Thomee} V. Thom\'ee.
+\href{https://doi.org/10.1007/3-540-33122-0}{\emph{Galerkin Finite Element Methods for
+Parabolic Problems}}. 2nd ed., Springer, 2006.
+\end{thebibliography}
+\endgroup
+\IfFileExists{contributions.tex}{\clearpage\input{contributions}}{}

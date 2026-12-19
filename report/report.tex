@@ -1,0 +1,31 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Time stepping for heat diffusion on a rod and a plate},
+  pdfsubject={MTH321 Project 3. Convergence, modal damping and finite elements}
+}
+
+\title{Time stepping for heat diffusion on a rod and a plate\\[.4em]
+  \large Convergence, oscillations and the effect of Rannacher start-up}
+\author{\normalsize MTH321 --- Numerical Analysis of Differential Equations, Project 3}
+\date{}
+
+\setlength{\emergencystretch}{1em}
+\newtheorem{proposition}{Proposition}[section]
+\numberwithin{equation}{section}
+\newcommand{\dt}{\Delta t}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\e}[2]{#1\!\times\!10^{#2}}
+\newcommand{\rcn}{R-CN}
+\newcommand{\plotfile}[2][1]{\includegraphics[width=#1\linewidth]{results/#2.pdf}}
+
+\begin{document}
+\maketitle
+\input{opening}
+\input{finite_difference}
+\input{startup}
+\input{finite_elements}
+\input{audit}
+\end{document}

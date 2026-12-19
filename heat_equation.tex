@@ -1,0 +1,412 @@
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage{amsmath,amssymb,booktabs,lmodern}
+\input{figures/numerical_results.tex}
+
+\definecolor{ink}{HTML}{172D40}
+\definecolor{muted}{HTML}{465D70}
+\definecolor{teal}{HTML}{126B68}
+\definecolor{line}{HTML}{CCDBDD}
+\definecolor{paper}{HTML}{F6FAFA}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.82cm,text margin right=0.82cm}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{footer}{fg=muted,bg=paper}
+\setbeamercolor{finding}{fg=ink,bg=paper}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+\setbeamertemplate{frametitle}{%
+  \vskip0.26cm\insertframetitle\par\vskip0.12cm%
+  {\color{line}\rule{\textwidth}{0.45pt}}%
+}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1.1ex,leftskip=0.82cm,rightskip=0.82cm]{footer}%
+    Project 3 \enspace / \enspace Heat equation\hfill\insertframenumber\,/\,\inserttotalframenumber
+  \end{beamercolorbox}%
+}
+
+\newcommand{\finding}[1]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.85ex]{finding}%
+    \small #1%
+  \end{beamercolorbox}%
+}
+\newcommand{\dt}{\Delta t}
+\newcommand{\term}[1]{\textcolor{teal}{\textbf{#1}}}
+\newcommand{\sci}[2]{#1\!\times\!10^{#2}}
+\newcommand{\reportplot}[2][.93]{%
+  {\centering\includegraphics[width=#1\linewidth]{report/results/#2.pdf}\par}}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.1}
+
+\hypersetup{
+  pdftitle={Time stepping for heat diffusion on a rod and a plate},
+  pdfsubject={Project 3, Heat equation}
+}
+
+\begin{document}
+
+\begin{frame}[c]\noindent
+  {\color{teal}\large Project 3\par}
+  \vspace{0.42cm}
+  {\bfseries\fontsize{27}{31}\selectfont
+    Time stepping for heat diffusion\\
+    on a rod and a plate\par}
+  \vspace{0.5cm}
+  {\color{muted}\large FTCS, backward Euler and Crank--Nicolson\par}
+\end{frame}
+
+\begin{frame}{The initial-boundary value problem}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \textbf{Nondimensional model}
+      \[
+        \begin{gathered}
+          u_t=\kappa u_{xx},\qquad 0<x<1,\quad t>0,\\
+          u(0,t)=u(1,t)=0,\qquad \kappa=1,\\
+          u(x,0)=\sin(\pi x).
+        \end{gathered}
+      \]
+      The first sine mode vanishes at both endpoints.
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \textbf{Exact smooth benchmark}
+      \[
+        u(x,t)=e^{-\pi^2t}\sin(\pi x).
+      \]
+      At $T=1/8$, compare each of the $N$ interior values with this solution.
+    \end{column}
+  \end{columns}
+  \[
+    \|e\|_{2,h}=\left(h\sum_{j=1}^N|e_j|^2\right)^{1/2},
+    \qquad
+    \|e\|_\infty=\max_{1\le j\le N}|e_j|.
+  \]
+  \finding{The discrete $L^2$ norm measures error across the rod. The maximum norm
+  records the largest pointwise error. We use both to assess accuracy.}
+\end{frame}
+
+\begin{frame}{Three time updates on the same spatial grid}
+  Set $h=1/m$, $x_j=jh$, $N=m-1$ and $r=\kappa\dt/h^2$. Write the centered
+  difference as $D_h=-A/h^2$, with $A=\operatorname{tridiag}(-1,2,-1)$.
+  \[
+    (I+\theta r A)U^{n+1}=\bigl(I-(1-\theta)r A\bigr)U^n .
+  \]
+  {\centering\small
+  \begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lcllc@{}}
+    \toprule
+    Method & $\theta$ & Evaluation & Step & Time order\\
+    \midrule
+    Forward Euler (FTCS) & $0$ & Old level & Explicit stencil & 1\\
+    Backward Euler (BE) & $1$ & New level & Tridiagonal solve & 1\\
+    Crank--Nicolson (CN) & $1/2$ & Average of both & Tridiagonal solve & 2\\
+    \bottomrule
+  \end{tabular*}\par}
+  \vspace{.28cm}
+  \finding{For smooth solutions, the time residual starts with $(1/2-\theta)\dt\,u_{tt}$.
+  Only CN cancels this term. All three use second-order spatial differences.}
+\end{frame}
+
+\begin{frame}{The finite-grid stability prediction}
+  The Dirichlet matrix is symmetric. Its orthogonal sine modes satisfy
+  \[
+    \phi_{k,j}=\sin(k\pi j/m),\quad
+    D_h\phi_k=-\frac{4}{h^2}\sin^2\!\left(\frac{k\pi}{2m}\right)\phi_k,\quad
+    k=1,\ldots,N.
+  \]
+  Write $z_k=4r\sin^2\!\big(k\pi/(2m)\big)$. The exact grid evolution multiplies mode $k$ by
+  $e^{-z_k}$. The three numerical gains at $z=z_k$ are
+  \[
+    G_{\rm FTCS}=1-z,\qquad G_{\rm BE}=\frac{1}{1+z},\qquad
+    G_{\rm CN}=\frac{1-z/2}{1+z/2}.
+  \]
+  \small
+  Orthogonality gives $\|U^{n+1}\|_{2,h}\le\|U^n\|_{2,h}$ for all data exactly
+  when $\max_k |G(z_k)|\le1$.
+  \par\vspace{.22cm}
+  \finding{BE and CN satisfy this bound for every $r>0$. FTCS needs $z_N\le2$,
+  or $r\le r_*=[2\sin^2(N\pi/(2m))]^{-1}$. The uniform limit is $1/2$.}
+\end{frame}
+
+\begin{frame}{Separate spatial and temporal errors}
+  \small
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \term{Space}\enspace Fix $\dt=2^{-19}$. A flat curve after division by $h^2$ indicates order two.
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \term{Time}\enspace Fix $m=32$. Compare $K=T/\dt$ steps with $\rho_h(T)=e^{\kappa T D_h}U^0$.
+    \end{column}
+  \end{columns}
+  \centering
+  \smallskip
+  \includegraphics[width=0.91\linewidth]{figures/rod_orders.pdf}\par
+  \smallskip
+  {\small
+  \begin{tabular*}{.89\linewidth}{@{\extracolsep{\fill}}lccc@{}}
+    \toprule
+    Final observed order & FTCS & BE & CN\\
+    \midrule
+    Space & 2.052 & 1.951 & 2.000\\
+    Time & 1.000 & 1.000 & 2.000\\
+    \bottomrule
+  \end{tabular*}\par}
+\end{frame}
+
+\begin{frame}{The highest mode detects the FTCS boundary}
+  \small
+  With $N=99$ interior nodes, $r_*=\FiniteThreshold$. Start with a single sine mode
+  and track its signed coefficient $a_k^n=2h\sum_j U_j^n\sin(k\pi x_j)$. Write $P^n=a_{99}^n$.\par
+  \vspace{0.12cm}
+  \centering
+  \includegraphics[width=0.86\linewidth]{report/results/ftcs.pdf}\par
+  \raggedright
+  \vspace{0.12cm}
+  \finding{At step 80, $|P^{80}|$ is $\FTCSBelowAmplitude$ for $r=0.50005$ and $\FTCSAboveAmplitude$ for $r=0.50020$.
+  At $r=0.51$, the highest mode grows by a factor of $\FTCSFarAmplitude$ while the lowest mode decays.}
+\end{frame}
+
+\begin{frame}{Crank--Nicolson can alternate as it decays}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.60\textwidth}
+      \includegraphics[width=\linewidth]{figures/cn_mode.pdf}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \textbf{Highest mode, $r=20$}
+      \[
+        \begin{aligned}
+          G_{\mathrm{CN}}&=\CNHighMultiplier,\\
+          e^{-z_{99}}&\simeq\CNExactFirst.
+        \end{aligned}
+      \]
+      At step 10, CN still retains $\CNTenthAmplitude$ of the initial modal magnitude.
+    \end{column}
+  \end{columns}
+  \vspace{0.44cm}
+  \finding{For $z>2$, CN reverses the sign each step. As $z$ grows,
+  $G_{\rm CN}\to-1$ while $G_{\rm BE}\to0$. BE rapidly damps the short waves that CN retains.}
+\end{frame}
+
+\begin{frame}{Rannacher start-up damps the first interval}
+  \term{R-CN}\enspace Replace the first CN interval by two backward Euler half steps.
+  Use the original $\dt$ for all later intervals.
+  \vspace{.27cm}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.51\textwidth}
+      \textbf{One factorization}\par
+      \smallskip
+      With $B=I+rA/2$ and $C=I-rA/2$,
+      \[
+        \begin{aligned}
+          BU^{1/2}&=U^0,\\
+          BU^1&=U^{1/2},\\
+          BU^{n+1}&=CU^n,\quad n\ge1.
+        \end{aligned}
+      \]
+    \end{column}
+    \begin{column}{.46\textwidth}
+      \textbf{First-interval gain}
+      \[
+        D(z)=\left(1+\frac{z}{2}\right)^{-2}.
+      \]
+      \small At $r=5$ on the 99-node interior grid, the last mode has
+      $G_{\rm CN}=-0.81814$ and $D=0.00827$.
+    \end{column}
+  \end{columns}
+  \finding{For a smooth mode, the one-time error is $O(\dt^2)$. The remaining
+  $K-1$ CN steps preserve second-order accuracy at the same final time $T=K\dt$.}
+  \vspace{.08cm}
+  {\scriptsize\color{muted}MTH321 \enspace Tutorial 10, pp.~38--41 \enspace / \enspace Tutorial 11 worksheet, p.~3\par}
+\end{frame}
+
+\begin{frame}{A jump reveals the remaining oscillation}
+  \small
+  $U^0_j=\mathbf{1}_{[1/4,\,1/2]}(x_j)$,\quad $h=0.01$,\quad $r=5$,\quad
+  $\dt=0.0005$. Zoom in on the left jump at $x=0.25$.\par
+  \vspace{.05cm}
+  {\centering\includegraphics[width=.88\linewidth]{figures/jump_profiles.pdf}\par}
+  {\centering\small
+  \begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+    \toprule
+    $10^3 P^n$ (mode 99) & $n=0$ & $n=1$ & $n=2$ & $n=3$\\
+    \midrule
+    CN   & $-3.0400$ & $+2.4872$ & $-2.0348$ & $+1.6648$\\
+    R-CN & $-3.0400$ & $-0.0251$ & $+0.0206$ & $-0.0168$\\
+    \bottomrule
+  \end{tabular*}\par}
+  \vspace{.15cm}
+  \finding{Over steps 1--3, R-CN gives $\max |P^n|=\sci{2.514}{-5}<10^{-4}$, just \textbf{1.01\%} of the CN peak.}
+\end{frame}
+
+\begin{frame}{A nonnegative pulse exposes a CN undershoot}
+  \small
+  Set $U_{50}^0=1$ and all other nodes to zero on the $h=0.01$ grid. To reach $t=0.002$,
+  FTCS takes 40 steps at $r=0.5$. Each implicit method covers one interval at $r=20$.
+  \par\smallskip
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.49\textwidth}
+      \includegraphics[width=\linewidth]{figures/pulse_comparison.pdf}
+    \end{column}
+    \begin{column}{.49\textwidth}
+      \centering
+      \setlength{\tabcolsep}{4pt}
+      \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Method & Min & $\|U\|_{2,h}$ & $|P^1|$\\
+        \midrule
+        FTCS & 0 & 0.0298 & $\sci{1.96}{-2}$\\
+        BE & 0 & 0.0237 & $\sci{2.47}{-4}$\\
+        CN & $-0.688$ & 0.0834 & $\sci{1.90}{-2}$\\
+        R-CN & 0 & 0.0223 & $\sci{1.19}{-5}$\\
+        \bottomrule
+      \end{tabular}\par
+      \smallskip
+      {\scriptsize $P^1$ denotes mode 99 at the first common output.\par}
+    \end{column}
+  \end{columns}
+  \vspace{.12cm}
+  \finding{All four norms fall from 0.1000. Plain CN gives a negative center temperature.
+  The R-CN solution stays nonnegative at all ten measured outputs.}
+\end{frame}
+
+\begin{frame}{The highest mode misses part of the oscillation}
+  \small
+  Let $E_n$ be the discrete $L^2$ norm of all modes with $z_k>2$. Maximizing
+  $D(z)|G_{\rm CN}(z)|^{n-1}$ gives the R-CN bound
+  $E_n\le E_0(n-1)^{n-1}/(n+1)^{n+1}$ for $n\ge2$.
+  \par\smallskip
+  \reportplot[.84]{band}
+  \smallskip
+  \finding{Both R-CN runs first satisfy $E_n<10^{-4}$ at step \textbf{9}.
+  Plain CN needs \textbf{29} steps for the jump and \textbf{120} for the pulse.
+  The upper bound certifies both R-CN runs by step 12.}
+\end{frame}
+
+\begin{frame}{Jump sampling changes the observed order}
+  \small
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.48\textwidth}
+      \term{Total error}\enspace Fix $r=5$. Sample both jumps at height 1 or $1/2$ and compare with $u(T)$.
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \term{Time error}\enspace Fix $m=100$ and compare with $\rho_h(T)$. Both tests end at $T=0.5$.
+    \end{column}
+  \end{columns}
+  \smallskip
+  \reportplot[.84]{step_orders}
+  \finding{Full weights add one grid width of heat. Halving the jump values raises the total
+  order from 1.00 to about 2. Both CN variants are second order in time.}
+\end{frame}
+
+\begin{frame}{Work at matched accuracy}
+  \small
+  \term{Smooth rod}\enspace At $T=1/8$, require the sum of the spatial and temporal
+  $L^\infty$ errors to be at most $10^{-5}$ to control cancellation.
+  \par\smallskip
+  \term{Pulse}\enspace Fix $m=100$. Require $\|U-\rho_h\|_\infty\le10^{-4}$
+  at each of ten outputs spaced $0.002$ apart.
+  \par\medskip
+  {\centering
+  \begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+    \toprule
+    &\multicolumn{2}{c}{Smooth rod, $m=256$}&\multicolumn{2}{c}{Pulse, $m=100$}\\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Method & Total steps & Operations & Steps/output & Operations\\
+    \midrule
+    FTCS&65\,536&66\,846\,720&256&1\,013\,760\\
+    BE&65\,536&83\,297\,018&256&1\,257\,254\\
+    CN&128&294\,010&16&142\,214\\
+    R-CN&128&294\,261&16&142\,309\\
+    \bottomrule
+  \end{tabular*}\par}
+  \smallskip
+  {\scriptsize\color{muted}Counts cover stencil arithmetic, factorization and solves. They exclude setup, diagnostics and rendering.\par}
+  \smallskip
+  \finding{Across the tested choices, FTCS uses \textbf{227.4} times the CN work on the smooth
+  rod and \textbf{7.1} times on the pulse. R-CN improves pulse accuracy at the same step count.}
+\end{frame}
+
+\begin{frame}{Finite elements on a square plate}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.64\textwidth}
+      \term{Unit square}\enspace $u_t=\Delta u$ on $(0,1)^2$, with $u=0$ on all four edges.
+      \par\medskip
+      Use continuous, piecewise linear ($P_1$) functions on triangles. Integration by parts gives
+      \[
+        (\dot u_h,v_h)+(\nabla u_h,\nabla v_h)=0.
+      \]
+      Assemble the consistent mass matrix $M$ and stiffness matrix $L$ on interior vertices.
+    \end{column}
+    \begin{column}{.31\textwidth}
+      \centering
+      \includegraphics[width=.91\linewidth]{figures/plate_mesh.pdf}\par
+      {\scriptsize Alternating diagonals, $m=4$\\Filled vertices are unknowns.\par}
+    \end{column}
+  \end{columns}
+  \[
+    (M+\dt L/2)U^{n+1}=(M-\dt L/2)U^n .
+  \]
+  \finding{Testing with $\bar U=(U^{n+1}+U^n)/2$ gives the CN energy identity
+  $\|U^{n+1}\|_M^2-\|U^n\|_M^2=-2\dt\,\bar U^\top L\bar U\le0$.}
+\end{frame}
+
+\begin{frame}{Two modes move the hot spot}
+  Start from the nodal values of $u(x,y,0)$ and evolve to $T=1/16$.
+  \[
+    u(x,y,t)=\big[e^{-2\pi^2t}\sin(\pi x)+0.45e^{-5\pi^2t}\sin(2\pi x)\big]\sin(\pi y).
+  \]
+  \reportplot[.87]{fem_field}
+  \smallskip
+  \finding{On 8,192 triangles with 512 CN steps, the peak falls from 1.256 to 0.294.
+  Its $x$-coordinate moves from 0.344 to 0.453 as the asymmetric mode fades.}
+\end{frame}
+
+\begin{frame}{The plate converges at two spatial rates}
+  \small
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.47\textwidth}
+      \term{Space}\enspace Fix $K=512$. Integrate field and gradient errors inside each triangle.
+    \end{column}
+    \begin{column}{.49\textwidth}
+      \term{Time}\enspace For $m=16$, even and odd vertices give a $2\times2$ reference system per mode.
+    \end{column}
+  \end{columns}
+  \smallskip
+  \reportplot[.84]{fem_convergence}
+  \finding{The finest spatial orders are \textbf{1.997} for temperature in $L^2$ and
+  \textbf{1.001} for its gradient in $L^2$. Both temporal orders approach \textbf{2.000}.}
+\end{frame}
+
+\begin{frame}{Stiff modes explain the steep first slope}
+  \small
+  At $m=16$, the first refinement ($K=16$ to $32$) gives an apparent time order of \textbf{6.355}.
+  \par\smallskip
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.51\textwidth}
+      \includegraphics[width=\linewidth]{figures/plate_time_error.pdf}
+    \end{column}
+    \begin{column}{.46\textwidth}
+      \term{Contribution of stiff modes}\par
+      \smallskip
+      Solve $Lv_i=\mu_i Mv_i$. Modes with $\mu_i\dt>2$ contribute the following
+      shares of the squared gradient error.
+      \par\medskip
+      {\centering
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        & $K=16$ & $K=32$\\
+        \midrule
+        CN & $99.78\%$ & $9.83\%$\\
+        R-CN & $1.01\%$ & $0.004\%$\\
+        \bottomrule
+      \end{tabular}\par}
+    \end{column}
+  \end{columns}
+  \smallskip
+  \finding{The first refinement removes most of the stiff error. Rannacher start-up
+  suppresses it earlier. Both variants settle to second order in time.}
+\end{frame}
+
+\end{document}

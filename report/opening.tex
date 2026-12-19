@@ -1,0 +1,55 @@
+\begin{abstract}
+We compare forward time centred space, backward Euler and Crank--Nicolson for
+heat diffusion with fixed zero boundary temperatures. All three show second-order
+spatial accuracy on a smooth rod. The two Euler methods converge linearly in time,
+while Crank--Nicolson converges quadratically. On a discontinuous step, replacing
+the first Crank--Nicolson interval by two backward Euler half steps reduces the
+highest-mode peak by a factor of 98.95. We derive a bound for every mode whose
+sign can alternate and show why the last mode alone understates the transient.
+On a square plate, an independent two-component reference verifies the finite
+element solution. A spectral decomposition explains an apparent order above six
+in the gradient error on coarse time grids.
+\end{abstract}
+
+%%%%%%%%%%%%%%
+\section{Two tests of a computed temperature}\label{sec:question}
+How rapidly should a narrow hot spot disappear? A solver can predict the cooling
+of a smooth rod to five decimal places while retaining a spurious oscillation near a
+sharp interface. We ask which diagnostics detect that failure, how much two implicit
+half steps can repair, and which conclusions survive a change of spatial discretisation.
+
+%%%%%%%%%%%%%%
+\subsection{Model and reference data}\label{sec:model}
+We measure position in rod lengths, time in diffusion times and temperature relative
+to the fixed end temperature, scaled by a unit initial peak. For a rod of length $L$
+and physical diffusivity $\kappa_{\rm phys}$, the time unit is $L^2/\kappa_{\rm phys}$.
+We retain a constant $\kappa>0$ in the analysis and set $\kappa=1$ in every run.
+The one-dimensional initial-boundary value problem from \cite{Pack} is
+\begin{equation}\label{eq:heat}
+  u_t=\kappa u_{xx}\quad(0<x<1,\ t>0),\qquad
+  u(0,t)=u(1,t)=0,\qquad u(x,0)=f(x).
+\end{equation}
+For $f(x)=\sin(\pi x)$, differentiation gives $u(x,t)=e^{-\kappa\pi^2t}\sin(\pi x)$.
+We evaluate the smooth solution at $T=1/8$. We also excite the largest grid frequency,
+sample a closed step $\mathbf{1}_{[1/4,\,1/2]}$ and use a narrow triangular pulse.
+All data vanish at the ends. We interpret the step in $L^2$ at time zero and compare
+with its smoothed solution only at positive times. The pulse is a grid-resolved stress
+test on one fixed mesh.
+
+%%%%%%%%%%%%%%
+\subsection{Quantities of interest}\label{sec:measurements}
+Write $h=1/m$, $x_j=jh$, $N=m-1$, $t_n=n\dt$ and $K\dt=T$.
+For an error vector $e$ on the interior nodes, we use
+\begin{equation}\label{eq:norms}
+ \norm{e}_{2,h}^2=h\sum_{j=1}^{N}|e_j|^2,\qquad
+ \norm{e}_\infty=\max_{1\le j\le N}|e_j|.
+\end{equation}
+The first norm measures error across the rod. The second detects a local defect even
+when it occupies only one cell. We include the prescribed zeros in temperature extrema.
+All calculations use full steps to reach each observation time.
+
+The rod experiments in Sections~\ref{sec:methods}--\ref{sec:cost} connect
+the stability test to its computational cost. Section~\ref{sec:fem} tests
+the same damping mechanism after replacing the spatial operator by finite
+elements. The source archive includes the measured histories and the scripts
+used to generate the figures.

@@ -1,0 +1,252 @@
+%%%%%%%%%%%%%%
+\section{Finite elements on a square plate}\label{sec:fem}
+The one-dimensional analysis relies on an explicit sine basis. To test which
+parts survive on a triangular mesh, take $\Omega=(0,1)^2$, $T=1/16$ and
+solve $u_t=\Delta u$ with zero temperature on $\partial\Omega$. Choose the
+initial trace of the exact solution
+\begin{equation}\label{eq:plate}
+ u(x,y,t)=\big[e^{-2\pi^2t}\sin(\pi x)
+   +0.45e^{-5\pi^2t}\sin(2\pi x)\big]\sin(\pi y).
+\end{equation}
+Each term has the required Laplacian eigenvalue and boundary trace.
+At $t=0$ the first product is multiplied by $1+0.9\cos(\pi x)\ge0.1$.
+The initial hot spot lies to the left of centre. The second term loses
+amplitude faster, so the peak moves towards the centre. This tests relative
+decay and spatial structure as well as total amplitude.
+
+%%%%%%%%%%%%%%
+\subsection{Weak form, local matrices and assembly}\label{sec:weak}
+Multiplying by $v\in H^1_0(\Omega)$ and integrating by parts eliminates the
+boundary term. For continuous piecewise affine trial and test functions with
+zero boundary trace, the Galerkin equations \cite[Chs.~1 and 8]{Thomee} are
+\begin{equation}\label{eq:weak}
+ (\dot u_h,v_h)_{L^2}+(\nabla u_h,\nabla v_h)_{L^2}=0,\qquad
+ M\dot U+LU=0 .
+\end{equation}
+Partition each side into $m$ equal pieces of length $h=1/m$.
+In every small square join the two vertices with even $i+j$.
+The resulting $2m^2$ congruent triangles have maximum diameter $\sqrt2h$.
+The unknowns are the $(m-1)^2$ interior nodal coefficients. We initialise by
+nodal interpolation of \eqref{eq:plate}. For triangle $D$ let $b_i$ be its three
+barycentric functions. Direct integration gives the consistent mass and stiffness
+contributions
+\begin{equation}\label{eq:local}
+ M_D=\frac{|D|}{12}
+ \begin{pmatrix}2&1&1\\1&2&1\\1&1&2\end{pmatrix},\qquad
+ (L_D)_{ij}=|D|\,\nabla b_i\cdot\nabla b_j .
+\end{equation}
+The gradients are constant. For the right angle listed first, the legs have length
+$h$ and perpendicular directions, giving the stiffness rows
+$(2,-1,-1)/2$, $(-1,1,0)/2$ and $(-1,0,1)/2$. We add each local entry
+to its global vertex pair and restrict both matrices to interior rows and columns.
+
+%%%%%%%%%%%%%%
+\subsection{A stability identity in the correct norm}\label{sec:mass}
+For CN, $(M+\dt L/2)U^{n+1}=(M-\dt L/2)U^n$. Both matrices $M,L$ are
+positive definite after boundary elimination. Test with $\bar U=(U^{n+1}+U^n)/2$.
+Symmetry gives
+\begin{equation}\label{eq:energy}
+ \norm{U^{n+1}}_M^2-\norm{U^n}_M^2
+   =-2\dt\,\bar U^\top L\bar U\le0,\qquad
+ \norm{v}_M^2=v^\top Mv .
+\end{equation}
+The mass norm equals the integrated $L^2$ norm of the represented field.
+In an $M$-orthonormal basis solving $Lv=\mu Mv$ the update reduces to
+\eqref{eq:gains}. Thus the sign mechanism and Proposition~\ref{prop:bound}
+carry over to the plate.
+
+\paragraph{Assembly and time stepping.}
+We retain the sparse matrices throughout the field calculation. The following
+loop evaluates the energy balance using the old and new fields.
+{\small
+\begin{verbatim}
+for triangle D with global indices J:
+    add M_D and L_D into the global entries indexed by J x J
+restrict M and L to interior vertices and interpolate the initial data
+factor M + (dt/2)*L once
+for each interval:
+    V = solve(factors, (M - (dt/2)*L)*U)
+    check the mass balance with U and V, then set U = V
+\end{verbatim}
+}
+
+%%%%%%%%%%%%%%
+\subsection{An independent reference from the mesh geometry}\label{sec:parity}
+The alternating diagonals give a short independent test of the assembled matrices.
+For $\phi_{ij}=\sin(p\pi i/m)\sin(q\pi j/m)$ let $\phi_E,\phi_O$ be its
+restrictions to the even and odd vertices, extended by zero. Define
+$a=\cos(p\pi/m)$ and $b=\cos(q\pi/m)$. Summing the four axial neighbours
+of a sine sample gives $2(a+b)\phi_{ij}$ and summing the four diagonal neighbours
+gives $4ab\phi_{ij}$. These formulas also hold next to the boundary since the
+omitted boundary values are zero.
+
+An even vertex meets eight triangles and an odd vertex meets four. Every interior
+edge contributes $h^2/12$ to the off-diagonal mass entry. Only even vertices have
+diagonal neighbours, and the stiffness contribution across a hypotenuse vanishes.
+Consequently the span of $\phi_E,\phi_O$ is invariant under both matrices. In this
+basis their actions are
+\begin{equation}\label{eq:parity}
+ L_2=\begin{pmatrix}4&-2(a+b)\\-2(a+b)&4\end{pmatrix},
+ \qquad
+ M_2=h^2\begin{pmatrix}(2+ab)/3&(a+b)/6\\(a+b)/6&1/3\end{pmatrix}.
+\end{equation}
+For each of $(p,q)=(1,1),(2,1)$ the two coefficients at time $t$ are
+$\exp(-tM_2^{-1}L_2)(1,1)^\top$. Combining the two fields with weights
+1 and 0.45 gives a semidiscrete reference independent of the global assembly.
+The numerical solution still advances every interior unknown on the full mesh.
+
+\begin{figure}[htbp]
+\centering\plotfile{fem_field}
+\caption{Computed $P_1$ temperature on $8192$ triangles with 512 CN intervals.
+The white cross marks the largest nodal value. The common temperature scale
+shows the magnitude and the displacement of the peak.}\label{fig:field}
+\end{figure}
+In Figure~\ref{fig:field}, the peak moves from $(0.344,0.5)$ to $(0.453,0.5)$
+as its height drops from 1.2561 to 0.2937. The accompanying animation,
+\texttt{results/fem\_heat.gif}, samples every 16 intervals and plots the computed
+centreline against \eqref{eq:plate}. It uses the same colour scale throughout.
+
+%%%%%%%%%%%%%%
+\subsection{Which errors does the mesh resolve?}\label{sec:integrate}
+For $e=u_h-u$ at the terminal time we integrate
+\begin{equation}\label{eq:femnorms}
+ \norm{e}_{L^2}^2=\sum_D\int_D |e|^2,\qquad
+ |e|_{H^1}^2=\sum_D\int_D|\nabla e|^2.
+\end{equation}
+Evaluating inside each triangle includes interpolation error between vertices.
+The second measure is the energy seminorm for unit diffusivity. An affine
+approximation reproduces the constant and linear Taylor terms of a smooth
+field. Its value error is locally $O(h^2)$ while differentiating costs one
+power of $h$. These are the expected spatial rates for this smooth convex-domain
+test. We check both directly.
+
+For the integrals use barycentric weights $(a,(1-a)b,(1-a)(1-b))$ for
+$(a,b)\in[0,1]^2$ and Jacobian $2|D|(1-a)$. Increasing the tensor Gauss rule
+from $6^2$ to $8^2$ points per triangle changes either computed error by less
+than $3\times10^{-14}$ in relative terms. A quadrature artefact at this scale
+cannot account for the changes observed under refinement.
+
+%%%%%%%%%%%%%%
+\subsection{Spatial rates and a misleading time slope}\label{sec:femrates}
+For spatial refinement we fix $K=512$ and measure \eqref{eq:femnorms}
+against the continuous solution. Using \eqref{eq:parity}, the time error is below
+0.078\% of the spatial error in either norm throughout. For time refinement,
+fix $m=16$ and subtract the semidiscrete reference. If $d$ is the difference
+in coefficient vectors, the two errors are $(d^\top Md)^{1/2}$ and
+$(d^\top Ld)^{1/2}$. Figure~\ref{fig:femorder} and Table~\ref{tab:fem}
+show the separate studies.
+
+\begin{figure}[htbp]
+\centering\plotfile{fem_convergence}
+\caption{The plate converges one order more slowly in the gradient than in the
+field under spatial refinement. The initially steep time curve in the energy
+seminorm settles to second order.}\label{fig:femorder}
+\end{figure}
+\begin{table}[htbp]
+\caption{Errors for the consistent-mass CN solution. The anomalous first time
+pair motivates the spectral check in the text.}\label{tab:fem}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Study&$m$&$K$&$L^2$ error& Order &$H^1$ seminorm error& Order\\
+\midrule
+Space&8&512&$\e{1.0304}{-2}$&--&$\e{1.2308}{-1}$&--\\
+&16&512&$\e{2.6464}{-3}$&1.961&$\e{6.0926}{-2}$&1.014\\
+&32&512&$\e{6.6616}{-4}$&1.990&$\e{3.0373}{-2}$&1.004\\
+&64&512&$\e{1.6690}{-4}$&1.997&$\e{1.5175}{-2}$&1.001\\
+\midrule
+Time&16&16&$\e{2.2430}{-4}$&--&$\e{1.7102}{-2}$&--\\
+&16&32&$\e{3.2977}{-5}$&2.766&$\e{2.0888}{-4}$&6.355\\
+&16&64&$\e{8.2413}{-6}$&2.001&$\e{4.9582}{-5}$&2.075\\
+&16&128&$\e{2.0603}{-6}$&2.000&$\e{1.2395}{-5}$&2.000\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Why 6.355 appears.}
+Even for a smooth sine, the two rows of $M_2$ have different row sums.
+The interpolated vector $(1,1)^\top$ therefore excites a stiff branch of the
+generalised eigenproblem as well as a slow branch. Write $\widehat d_i=v_i^\top Md$
+in an $M$-orthonormal eigenbasis. The fraction
+$\sum_{z_i>2}\mu_i|\widehat d_i|^2/\sum_i\mu_i|\widehat d_i|^2$
+is 99.78\% at $K=16$ and 9.83\% at $K=32$. The first halving removes
+most of that stiff error. The remaining low modes give the expected second order.
+
+Replacing the first interval by \eqref{eq:startup} with left matrix
+$M+\dt L/2$ and each half-step right side $MU$ reduces the $K=16$
+gradient error to $5.696\times10^{-4}$ and its stiff fraction to 1.01\%.
+The final pair gives order 2.000 for \rcn{} in both norms.
+
+%%%%%%%%%%%%%%
+\newpage
+\subsection{A direct high-frequency test on the plate}\label{sec:plateprobe}
+On the $m=16$ mesh, the largest generalised eigenvalue is 9020.71.
+With $\dt=1/256$, the stiffest mode has $z=35.2371$. We initialise the
+corresponding unit mass-norm eigenvector $v$, advance the sparse systems,
+and record $v^\top MU^n$. Table~\ref{tab:plateprobe} compares these measured
+coefficients. Each agrees with its scalar prediction to within $10^{-12}$.
+
+\begin{table}[htbp]
+\caption{Plate mode with the fastest physical decay. Its exact amplitude is
+below $5\times10^{-16}$ at the first output. Start-up reduces the residual
+substantially, but this unit-mode test still exceeds $10^{-4}$.}\label{tab:plateprobe}
+\centering\small
+\begin{tabular*}{.88\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Method&$n=0$&$n=1$&$n=2$&$n=3$\\
+\midrule
+CN&1&$-0.892580$&$+0.796700$&$-0.711119$\\
+\rcn&1&$+0.002885$&$-0.002575$&$+0.002298$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+For this separate unit-mode diagnostic we extend the integration to 90 steps.
+The measured magnitude first falls below $10^{-4}$ at step 31 with start-up
+and step 82 with plain CN. This difference from the rod experiments follows
+from the initial coefficient and the chosen value of $z$. A tolerance statement
+must specify both the observable and the time at which it is required.
+
+%%%%%%%%%%%%%%
+\section{Choosing a method for the required observable}\label{sec:conclusion}
+The methods differ in how they approximate slowly decaying modes and in what
+they do to modes that should have disappeared within a step. Table~\ref{tab:decision}
+summarises the consequences on the rod.
+
+\begin{table}[htbp]
+\caption{Choices on the uniform rod. The positivity column gives sufficient
+conditions for all nonnegative input data. Time orders refer to smooth solutions
+at fixed spatial mesh.}\label{tab:decision}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lclll@{}}
+\toprule
+Update&Time order&$L^2_h$ stability&Nodal positivity&Stiff behaviour\\
+\midrule
+FTCS&1&$r\le r_*(m)$&$r\le 1/2$&Sensitive near the limit\\
+BE&1&All $r$&All $r$&Damps as $1/z$\\
+CN&2&All $r$&$r\le 1$&Gain tends to $-1$\\
+\rcn&2&All $r$&$r\le 1$&First gain decays as $4/z^2$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+\paragraph{Smooth cooling.}
+CN gives the lowest arithmetic count for the sine target. FTCS remains
+competitive with BE when the accuracy target already forces many small
+steps. BE's advantage on the rod is its unconditional nonnegativity and
+strong stiff damping, especially when an initial layer must be resolved
+without sign changes.
+
+\paragraph{Sharp interfaces.}
+For the pulse, \rcn{} reduces the first-output time error and preserves the
+observed lower bound. For the step, its slightly larger total terminal error
+coexists with a smaller time error. The jump convention controls the late
+error. A choice based solely on late values would miss the main benefit of
+start-up. A fresh discontinuity introduced after the first step would receive
+no such filtering in this implementation.
+
+\paragraph{Scope.}
+The plate test uses a uniform, shape-regular triangulation, constant diffusivity
+and a consistent mass matrix. Its mass-norm stability follows from
+\eqref{eq:energy}. The rod's nodal positivity proof depends on a different
+matrix sign pattern. We make no plate-wide maximum-principle claim.
+The arithmetic comparisons concern the one-dimensional kernels and the
+specified targets. Sparse two-dimensional factorisation has different costs.

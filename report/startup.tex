@@ -1,0 +1,331 @@
+%%%%%%%%%%%%%%
+\section{What the first time step changes}\label{sec:start}
+The smooth experiment probes only one small value of $z$. A jump excites short
+wavelengths for which $z$ can be large even at a small physical time step.
+There are three distinct questions. Does the norm grow? Does a modal coefficient
+reverse sign? Does a nonnegative initial temperature remain nonnegative at every node?
+
+%%%%%%%%%%%%%%
+\subsection{How a stable method retains a stiff component}\label{sec:stiff}
+For $y'=\lambda y$ put $w=\lambda\dt$. When $\Re w\le0$,
+$|1-w/2|^2-|1+w/2|^2=-2\Re w\ge0$ and $|1-w|\ge1$.
+Thus CN and BE are A-stable. BE also has $1/(1-w)\to0$ as $|w|\to\infty$ in
+the left half-plane and is L-stable. For diffusion $w=-z$. The numerator of
+$G_C$ becomes negative at $z>2$ and $G_C\to-1$ as $z\to\infty$.
+The trapezoidal average of two large, nearly opposite slopes can therefore leave
+a large residual coefficient, with its sign reversed \cite[pp.~38--40]{Tut}.
+This bounded oscillation is distinct from the exponential growth of unstable FTCS.
+
+%%%%%%%%%%%%%%
+\subsection{Replacing exactly one CN interval}\label{sec:replace}
+We use the Rannacher start-up specified in \cite[p.~41]{Tut} and
+\cite[p.~3]{Sheet}. Backward Euler over a half interval has exactly the same
+left matrix as a full CN step. Set $B=I+rA/2$ and $C=I-rA/2$. Then
+\begin{equation}\label{eq:startup}
+ B U^{1/2}=U^0,\qquad B U^1=U^{1/2},\qquad
+ B U^{n+1}=C U^n \quad(1\le n<K).
+\end{equation}
+The two solves reach $\dt/2$ and $\dt$. Exactly $K-1$ ordinary CN steps remain.
+The resulting method, denoted \rcn, uses one extra solve and the same factorisation.
+It is a modification of CN. For one mode its coefficient evolves as
+\begin{equation}\label{eq:gainR}
+ D(z)=(1+z/2)^{-2},\qquad
+ a^n_{\rm R}=D(z)G_C(z)^{n-1}a^0,\qquad n\ge1 .
+\end{equation}
+The initial attenuation is $O(z^{-2})$ for stiff components. Any surviving component
+with $z>2$ still alternates on subsequent steps. At fixed mesh, $D(z)=
+1-z+3z^2/4+O(z^3)$. Its one-time error against $e^{-z}$ is $O(\dt^2)$,
+and the remaining $K-1$ steps contribute $O(K\dt^3)$. Contractivity thus preserves
+second-order convergence at fixed positive final time. The constants here can
+depend on the mesh and data.
+
+%%%%%%%%%%%%%%
+\subsection{A test that retains the sign}\label{sec:projection}
+On the worksheet grid $m=100$, we project the computed solution onto the last
+Dirichlet eigenvector. Before examining the runs we set an absolute modal tolerance
+$\varepsilon=10^{-4}$ in units of the initial peak. With $P^n=2h\sum_{j=1}^N
+U_j^n\sin(N\pi j/m)$, the predicted positive-time peak ratio is
+\begin{equation}\label{eq:suppression}
+ \frac{\max_{1\le n\le3}|P^n_{\rm R}|}{\max_{1\le n\le3}|P^n_{\rm CN}|}
+ =\frac{D(z_N)}{|G_C(z_N)|}=\frac{1}{|1-z_N^2/4|}.
+\end{equation}
+This identity requires $P^0\ne0$ and $G_C(z_N)\ne0$. Including the shared initial
+value would give a ratio of one and conceal the effect of start-up.
+
+\paragraph{Start-up in the time loop.}
+For \rcn{} only, replace the first iteration of the CN loop by the following
+block. The first recorded output occurs at the same time for both variants.
+{\small
+\begin{verbatim}
+half = solve(B_factors, U_interior)
+U_interior = solve(B_factors, half)
+record the first output at dt
+continue the ordinary CN loop from n = 1 to K-1
+\end{verbatim}
+}
+
+%%%%%%%%%%%%%%
+\section{The step and the pulse reveal different failures}\label{sec:stress}
+For the worksheet step, $U_j^0=1$ on $25\le j\le50$ and zero elsewhere.
+We take $h=0.01$, $r=5$, $\dt=0.0005$ and $T=0.5$. Both runs use exactly
+1000 full intervals. The limiting Fourier angle $\pi$ predicts $-9/11$ and
+$1/121$. The finite-grid angle $99\pi/100$ gives $G_C=-0.81814103$ and
+$D=0.00826817$. Table~\ref{tab:early} tests these predictions with signed data.
+
+\begin{table}[htbp]
+\caption{Signed projections of the closed step, in units of $10^{-3}$. The first
+\rcn{} value keeps the initial sign. The next two still alternate.}\label{tab:early}
+\centering\small
+\begin{tabular*}{.92\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Method & $n=0$ & $n=1$ & $n=2$ & $n=3$\\
+\midrule
+CN & $-3.040013$ & $+2.487160$ & $-2.034847$ & $+1.664792$\\
+\rcn & $-3.040013$ & $-0.025135$ & $+0.020564$ & $-0.016824$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+The measured ratio is $0.01010605$, a reduction by a factor of $98.95$.
+The largest positive-time \rcn{} value of $|P^n|$ is $2.514\times10^{-5}$,
+below $\varepsilon$ from the first output. The plain run has a positive-time
+peak of $2.487\times10^{-3}$. Figure~\ref{fig:step} compares the grid fields.
+
+\begin{figure}[htbp]
+\centering\plotfile[.97]{worksheet}
+\caption{The jump at $x=1/4$ develops a reversed slope in plain CN.
+The dotted reference evolves the sampled data exactly in time. The lower panels
+overlay all matched positive times. Both minima are zero, including the endpoints,
+and the maxima and norms soon become visually indistinguishable. A late-time
+extremum alone misses the early oscillation.}\label{fig:step}
+\end{figure}
+\paragraph{Controls.}
+At $r=0.5$ the closed step gives $P^1=-3.751\times10^{-7}$, with the same
+sign as $P^0$. For the smooth datum $\sin(\pi x)$, $|P^n|<3\times10^{-15}$
+on the first four levels at both ratios. Dividing those near-zero projections
+would measure round-off. By $T=0.5$ the top coefficient at $r=5$ has been
+multiplied by a factor of order $10^{-87}$ in exact arithmetic. We therefore
+use the early outputs to assess sign and the late output to assess accuracy.
+
+%%%%%%%%%%%%%%
+\subsection{A narrow nonnegative pulse}\label{sec:pulse}
+Retain the original pulse experiment with $m=100$, $U^0_{50}=1$ and every
+other entry zero. Its piecewise linear interpolant is a nonnegative hat of width
+$2h$. The maximum principle for \eqref{eq:heat} bounds the temperature between
+zero and one. We compare BE, CN and \rcn{} at $\dt=0.002$ ($r=20$).
+FTCS uses 40 steps at $r=0.5$ per output so every method reaches the same
+physical times $t_n=0.002n$. We measure $P^n$, extrema and distance to the
+same-grid exact evolution. Here $P^0=-0.02$.
+
+\begin{figure}[htbp]
+\centering\plotfile{pulse}
+\caption{The CN centre undershoots the lower bound by 0.688 at the first
+observation. Rannacher start-up damps the last mode immediately. The horizontal
+dotted line marks the $10^{-4}$ tolerance. The plotted magnitude hides the
+subsequent sign changes, so Table~\ref{tab:pulse} also gives the signed value.}
+\label{fig:pulse}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{First common output at $t=0.002$. All four norms decrease from
+0.1000. Only plain CN develops a negative value here. The last column isolates
+the temporal error for the given nodal pulse.}\label{tab:pulse}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Method&$\min U$&$\max U$&$\norm{U}_{2,h}$&$P^1$&$\norm{U-\rho_h}_{2,h}$\\
+\midrule
+FTCS& 0&0.12537&0.02982&$-\e{1.961}{-2}$&0.02109\\
+BE& 0&0.11111&0.02372&$-\e{2.470}{-4}$&0.00715\\
+CN&$-0.68765$&0.22796&0.08338&$+\e{1.902}{-2}$&0.08083\\
+\rcn&0&0.07999&0.02226&$-\e{1.190}{-5}$&0.00347\\
+\bottomrule
+\end{tabular*}
+\end{table}
+Figure~\ref{fig:pulse} and Table~\ref{tab:pulse} connect the gain to a local
+quantity. At $r=20$, $G_C(z_N)=-0.95121$. A pure last mode would retain
+$|G_C|^{10}=0.606$ of its amplitude after ten steps, even though $e^{-z_N}$
+is already $1.84\times10^{-35}$ after one. For this pulse, all ten positive-time
+\rcn{} outputs satisfy $\min U\ge-10^{-4}$ and $|P^n|<10^{-4}$. This is an
+observed tolerance on these data. Subsequent steps use the usual CN matrix.
+
+FTCS shows a different defect. At $r=1/2$ the central weight vanishes, so the pulse
+occupies alternating parity classes on successive steps. Even 40 steps leave a
+large highest-frequency coefficient. BE preserves nonnegativity and damps the stiff
+tail, but a single BE step still exceeds the modal tolerance. These observations
+motivate checking all modes that can alternate.
+
+%%%%%%%%%%%%%%
+\section{How much oscillation can a single projection miss?}\label{sec:band}
+Define $Q_-$ as the orthogonal projection onto all modes satisfying $z_k>2$.
+They are exactly the modes with negative CN gain. The quantity
+$E_n=\norm{Q_-U^n}_{2,h}$ measures their combined size. It can remain substantial
+after the last coefficient has fallen below tolerance. We derive a bound that also
+applies to a symmetric finite element pair in the appropriate mass inner product.
+
+\begin{proposition}\label{prop:bound}
+For a fixed time step, homogeneous evolution and a positive self-adjoint diffusion
+operator on a finite-dimensional inner product space, \rcn{} satisfies
+\begin{equation}\label{eq:bound}
+  E_n\le b_n E_0,\qquad b_1=\tfrac14,\qquad
+  b_n=\frac{1}{(n+1)^2}\left(\frac{n-1}{n+1}\right)^{n-1}\quad(n\ge2).
+\end{equation}
+The bound is sharp over positive spectra. At $n\ge2$ the worst possible
+dimensionless rate in the alternating band is $z=2n$.
+\end{proposition}
+\begin{proof}
+For $z>2$ set $q=(z-2)/(z+2)\in(0,1)$. By \eqref{eq:gainR} the absolute
+gain after $n$ intervals is $q^{n-1}(1-q)^2/4$. At $n=1$ its supremum is
+$1/4$. For $n\ge2$ the logarithmic derivative $(n-1)/q-2/(1-q)$ vanishes only
+at $q=(n-1)/(n+1)$, which gives the maximum. Orthogonality bounds the sum of
+squared coefficients by $b_n^2 E_0^2$. A single eigenvector with $z=2n$ attains
+the bound for $n\ge2$.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering\plotfile{band}
+\caption{A full sine transform of the numerical fields checks Proposition~\ref{prop:bound}.
+The first crossing of $10^{-4}$ occurs much later for plain CN, especially at
+$r=20$. The envelope allows all positive spectra and is conservative on a fixed grid.}
+\label{fig:band}
+\end{figure}
+Figure~\ref{fig:band} tests a stronger claim than \eqref{eq:suppression}. For the
+step and pulse, $E_0$ is respectively 0.09316 and 0.09487. After start-up,
+$E_1$ is still 0.00866 and 0.00413. Both \rcn{} runs first fall below
+$10^{-4}$ at level 9, while the analytic bound certifies this by level 12.
+Plain CN takes 29 and 120 levels. Thus the original single-mode test would
+declare success eight steps earlier than the full-band test. The latter
+measures the size of residual alternating components. Accuracy also depends on
+how well the slowly varying part of the solution is resolved.
+
+\paragraph{Why the last mode is a weak diagnostic after start-up.}
+At the first output, $D(z)$ decreases with $z$. Hence the very mode most
+likely to survive an ordinary CN step receives the strongest initial damping.
+Among modes with negative CN gain, those just above $z=2$ receive much less
+initial damping. The maximiser $z=2n$ in Proposition~\ref{prop:bound} describes
+how the balance changes with observation time. A finite grid samples only
+discrete values of $z$, with weights fixed by the initial data.
+
+%%%%%%%%%%%%%%
+\section{Why a second-order method can appear first order}\label{sec:rough}
+For the closed step, integrate the sine basis over its support. At $t>0$ the result is
+\begin{equation}\label{eq:series}
+ u(x,t)=\sum_{k=1}^\infty
+ \frac{2}{k\pi}\left(\cos\frac{k\pi}{4}-\cos\frac{k\pi}{2}\right)
+ e^{-k^2\pi^2t}\sin(k\pi x).
+\end{equation}
+Against 4000 terms, 80 terms differ in maximum norm by $1.11\times10^{-16}$
+at $t=0.0005$ on the worksheet grid and agree to working precision at $T=0.5$.
+We use 80 terms at the terminal time. For $\rho_h$ we apply an orthonormal
+type-I discrete sine transform to the initial samples, multiply by $e^{-\mu_k t}$
+and invert. Table~\ref{tab:late} separates the two error sources.
+
+\begin{table}[htbp]
+\caption{Late values at $m=100$, $T=0.5$. All minima are zero. The small
+temporal error of CN is almost invisible in the total error of the closed step.}
+\label{tab:late}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Data & Method & $r$ & $\max U$ & $\norm{U}_{2,h}$ & Total $L^2_h$ & Time $L^2_h$\\
+\midrule
+Sine&CN&0.5&0.00719480&0.00508749&$\e{2.064}{-6}$&$\e{5.094}{-10}$\\
+Sine&CN&5&0.00719473&0.00508744&$\e{2.013}{-6}$&$\e{5.094}{-8}$\\
+Step&CN&0.5&0.00336136&0.00237684&$\e{8.759}{-5}$&$\e{2.380}{-10}$\\
+Step&CN&5&0.00336132&0.00237681&$\e{8.757}{-5}$&$\e{2.380}{-8}$\\
+Step&\rcn&5&0.00336134&0.00237683&$\e{8.758}{-5}$&$\e{9.329}{-9}$\\
+Step&BE&5&0.00340239&0.00240585&$\e{1.166}{-4}$&$\e{2.902}{-5}$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+At $m=100$, halving $\dt$ from $0.0005$ three times gives temporal order
+2.000 for both CN variants against $\rho_h$. At fixed $r=5$ we instead
+recover total orders 1.004 and 1.004 on the finest pair. Figure~\ref{fig:rough}
+isolates the effect of changing only the two jump samples.
+
+\begin{figure}[htbp]
+\centering\plotfile[.91]{step_orders}
+\caption{Full endpoint weights introduce a first-order bias. Changing each
+jump value to $1/2$ gives final orders 1.987 for CN and 1.995 for \rcn{}.
+The right panel holds the space operator and initial samples fixed.}\label{fig:rough}
+\end{figure}
+Indeed, relative to half weights, full weights add
+$h[\sin(k\pi/4)+\sin(k\pi/2)]$ to the discrete sine coefficient. At $k=1$
+this is nonzero and decays only by a fixed factor at $T$. Half weights
+give the composite trapezoidal rule on $[1/4,1/2]$, with $O(h^2)$ error for
+each fixed sine coefficient. The separate clock check in Appendix~\ref{sec:clock}
+explains our comparison with the worksheet's tabulated refinement values.
+
+%%%%%%%%%%%%%%
+\newpage
+\section{Work at matched accuracy}\label{sec:cost}
+We count scalar additions, subtractions, multiplications and divisions in the
+executed stencils, tridiagonal factorisation and solves. We exclude coefficient
+setup, initial sampling, array operations such as copying, Python overhead,
+reference evaluation, diagnostic transforms and graphics. This measures
+arithmetic for one selected run. It excludes the search for the run and does
+not estimate wall-clock speed.
+
+One stencil costs $S=4N$ operations. An $LDL^\top$ factorisation costs
+$F=3(N-1)$, with one division and one multiply-subtract per edge. Substitution
+costs $H=4(N-1)+N$, including the diagonal solve. With $K$ executed full
+intervals the totals are
+\begin{equation}\label{eq:cost}
+\begin{aligned}
+ W_F&=KS, & W_B&=F+KH,\\
+ W_C&=F+K(S+H), & W_{\rm R}&=F+(K-1)S+(K+1)H .
+\end{aligned}
+\end{equation}
+We count only executed steps. Both BE half steps in \eqref{eq:startup} use the
+CN factors. Hence start-up costs $H-S=N-4$ additional arithmetic operations for
+the meshes tested, even though it adds an entire solve.
+
+%%%%%%%%%%%%%%
+\subsection{A smooth terminal target}\label{sec:costsmooth}
+At $T=1/8$ require the sum $B_\infty$ of the two component norms in
+\eqref{eq:error} to be at most $10^{-5}$. This bounds the total maximum error
+without relying on cancellation. We search $m=2^4,\ldots,2^8$ and
+$K=2^2,\ldots,2^{16}$ in powers of two, imposing $r\le1/2$ for FTCS.
+Table~\ref{tab:cost} reports the least work on that grid of choices.
+
+\begin{table}[htbp]
+\caption{Smooth sine. CN has the lowest work. The FTCS total error is much
+smaller than its component sum because the two signed errors oppose each other.}
+\label{tab:cost}
+\centering\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Method & $m$ & $K$ & Total $L^\infty$ & $B_\infty$ & Operations\\
+\midrule
+FTCS &256&65\,536&$\e{1.127}{-6}$&$\e{7.890}{-6}$&66\,846\,720\\
+BE &256&65\,536&$\e{7.890}{-6}$&$\e{7.890}{-6}$&83\,297\,018\\
+CN &256&128&$\e{1.728}{-6}$&$\e{7.290}{-6}$&294\,010\\
+\rcn &256&128&$\e{8.491}{-6}$&$\e{8.491}{-6}$&294\,261\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+%%%%%%%%%%%%%%
+\subsection{A transient target}\label{sec:costpulse}
+For the pulse on $m=100$, we require $\norm{U-\rho_h}_\infty\le10^{-4}$
+at all ten times $0.002n$ for $1\le n\le10$. We double the number
+of equal steps per output from one until the first pass, again excluding unstable
+FTCS choices. We apply start-up only once. Table~\ref{tab:pulsecost} shows
+that the FTCS/CN work ratio falls from 227.4 to 7.1. BE pays for implicit
+solves while the accuracy constraint already forces small steps. In this search
+start-up improves transient accuracy but saves no steps.
+
+\begin{table}[htbp]
+\caption{Pulse. Both CN variants first meet the same tolerance with 16 intervals
+per output. The last failed configuration uses half as many intervals.}\label{tab:pulsecost}
+\centering\small
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Method & Steps/output & Last failed error & Selected error & Operations\\
+\midrule
+FTCS&256&$\e{1.870}{-4}$&$\e{9.370}{-5}$&1\,013\,760\\
+BE&256&$\e{1.886}{-4}$&$\e{9.409}{-5}$&1\,257\,254\\
+CN&16&$\e{1.051}{-2}$&$\e{3.900}{-5}$&142\,214\\
+\rcn&16&$\e{5.486}{-4}$&$\e{1.482}{-5}$&142\,309\\
+\bottomrule
+\end{tabular*}
+\end{table}

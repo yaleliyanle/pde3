@@ -1,0 +1,28 @@
+# Local distribution bundles and previous versions
+/Heat_equation_report.zip
+/Heat_equation_slides.zip
+/archive/
+
+# Python and macOS
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# TeX intermediates
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.xdv
